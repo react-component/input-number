@@ -52,6 +52,19 @@ describe('InputNumber.Props', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['readOnly', { readOnly: true }],
+    ['disabled', { disabled: true }],
+  ])('%s should not trigger onStep', (_, props) => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} {...props} />);
+    fireEvent.mouseDown(container.querySelector('.rc-input-number-action-up'));
+    fireEvent.mouseDown(container.querySelector('.rc-input-number-action-down'));
+    fireEvent.keyDown(container.querySelector('input'), { key: 'ArrowUp' });
+    fireEvent.keyDown(container.querySelector('input'), { key: 'ArrowDown' });
+    expect(onStep).not.toHaveBeenCalled();
+  });
+
   it('autofocus', (done) => {
     const onFocus = jest.fn();
     const { container } = render(<InputNumber autoFocus onFocus={onFocus} />);
