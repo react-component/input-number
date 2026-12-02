@@ -511,8 +511,8 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   // ============================= Step =============================
   const onInternalStep = useEvent((up: boolean, emitter: 'handler' | 'keyboard' | 'wheel') => {
-    // Ignore step since out of range
-    if ((up && upDisabled) || (!up && downDisabled)) {
+    // Ignore step since out of range, or the value can not be changed by user
+    if (readOnly || disabled || (up && upDisabled) || (!up && downDisabled)) {
       return;
     }
 
