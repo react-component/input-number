@@ -197,4 +197,44 @@ describe('InputNumber.Formatter', () => {
       );
     });
   });
+
+  describe('dynamic decimalSeparator', () => {
+    it('uncontrolled', () => {
+      const { container, rerender } = render(
+        <InputNumber defaultValue={1.5} decimalSeparator="," />,
+      );
+
+      expect(container.querySelector<HTMLInputElement>('.rc-input-number-input').value).toEqual(
+        '1,5',
+      );
+
+      rerender(<InputNumber defaultValue={1.5} decimalSeparator="." />);
+      expect(container.querySelector<HTMLInputElement>('.rc-input-number-input').value).toEqual(
+        '1.5',
+      );
+
+      rerender(<InputNumber defaultValue={1.5} decimalSeparator="," />);
+      expect(container.querySelector<HTMLInputElement>('.rc-input-number-input').value).toEqual(
+        '1,5',
+      );
+
+      rerender(<InputNumber defaultValue={1.5} />);
+      expect(container.querySelector<HTMLInputElement>('.rc-input-number-input').value).toEqual(
+        '1.5',
+      );
+    });
+
+    it('controlled', () => {
+      const { container, rerender } = render(<InputNumber value={1.5} decimalSeparator="," />);
+
+      expect(container.querySelector<HTMLInputElement>('.rc-input-number-input').value).toEqual(
+        '1,5',
+      );
+
+      rerender(<InputNumber value={1.5} decimalSeparator="." />);
+      expect(container.querySelector<HTMLInputElement>('.rc-input-number-input').value).toEqual(
+        '1.5',
+      );
+    });
+  });
 });
