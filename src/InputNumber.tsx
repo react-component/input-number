@@ -676,12 +676,12 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   };
 
   // ========================== Controlled ==========================
-  // Input by precision & formatter
+  // Input by precision, formatter & decimalSeparator
   useLayoutUpdateEffect(() => {
     if (!decimalValue.isInvalidate()) {
       setInputValue(decimalValue, false);
     }
-  }, [precision, formatter]);
+  }, [precision, formatter, decimalSeparator]);
 
   // Input by value
   useLayoutUpdateEffect(() => {
