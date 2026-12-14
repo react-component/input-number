@@ -63,6 +63,6 @@ describe('InputNumber.LongPress', () => {
       jest.advanceTimersByTime(600 + 200 * 5 + 100);
     });
 
-    await waitFor(() => expect(onChange).toBeCalledTimes(3));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(3));
   });
 });
