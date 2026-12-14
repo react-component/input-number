@@ -629,6 +629,10 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   React.useEffect(() => {
     if (changeOnWheel && focus) {
       const onWheel = (event: WheelEvent) => {
+        // Leave Ctrl+wheel and trackpad pinch gestures to the browser.
+        if (event.ctrlKey) {
+          return;
+        }
         onInternalWheel(event);
         event.preventDefault();
       };
