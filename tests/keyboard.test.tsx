@@ -1,5 +1,6 @@
 import { KeyCode } from '@rc-component/util';
-import InputNumber from '../src';
+import React from 'react';
+import InputNumber, { type InputNumberRef } from '../src';
 import { fireEvent, render } from './util/wrapper';
 
 describe('InputNumber.Keyboard', () => {
@@ -75,6 +76,28 @@ describe('InputNumber.Keyboard', () => {
 
     expect(onChange).toHaveBeenCalledWith(11);
     expect(onStep).toHaveBeenCalledWith(11, { offset: 1, type: 'up', emitter: 'handler' });
+  });
+
+  it('reports the original Shift offset when onChange blurs the input', () => {
+    const ref = React.createRef<InputNumberRef>();
+    const onStep = jest.fn();
+    const onBlur = jest.fn();
+    const { container } = render(
+      <InputNumber
+        ref={ref}
+        autoFocus
+        defaultValue={10}
+        changeOnBlur={false}
+        onChange={() => ref.current.blur()}
+        onBlur={onBlur}
+        onStep={onStep}
+      />,
+    );
+
+    fireEvent.keyDown(container.querySelector('input'), { key: 'ArrowUp', shiftKey: true });
+
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(onStep).toHaveBeenCalledWith(20, { offset: '10', type: 'up', emitter: 'keyboard' });
   });
 
   it('disabled keyboard', () => {

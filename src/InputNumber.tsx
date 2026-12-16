@@ -520,7 +520,8 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // We should sync with input value.
     userTypingRef.current = false;
 
-    let stepDecimal = getMiniDecimal(shiftKeyRef.current ? getDecupleSteps(step) : step);
+    const offset = shiftKeyRef.current ? getDecupleSteps(step) : step;
+    let stepDecimal = getMiniDecimal(offset);
     if (!up) {
       stepDecimal = stepDecimal.negate();
     }
@@ -530,7 +531,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     const updatedValue = triggerValueUpdate(target, false);
 
     onStep?.(getDecimalValue(stringMode, updatedValue), {
-      offset: shiftKeyRef.current ? getDecupleSteps(step) : step,
+      offset,
       type: up ? 'up' : 'down',
       emitter,
     });
