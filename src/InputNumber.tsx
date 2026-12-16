@@ -661,6 +661,8 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     setFocus(false);
 
     userTypingRef.current = false;
+    // Shift+Tab can move focus away before this input receives the keyup.
+    shiftKeyRef.current = false;
     wheelDeltaRef.current = 0;
     wheelTimestampRef.current = 0;
   };
