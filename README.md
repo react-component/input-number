@@ -49,6 +49,8 @@ export default () => (
 );
 ```
 
+Custom `data-*` attributes are forwarded to the native `<input>`, not the outer wrapper. For example, `<InputNumber data-testid="quantity" />` puts `data-testid="quantity"` on the input.
+
 ## Examples
 
 Run the local dumi site:

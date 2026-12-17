@@ -49,6 +49,8 @@ export default () => (
 );
 ```
 
+自定义 `data-*` 属性会传给原生 `<input>`，而不是外层容器。例如，`<InputNumber data-testid="quantity" />` 会在输入框上设置 `data-testid="quantity"`。
+
 ## 示例
 
 运行本地 dumi 站点：
