@@ -670,7 +670,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   // >>> Mouse events
   const onInternalMouseDown: React.MouseEventHandler<HTMLDivElement> = (event) => {
-    if (inputRef.current && event.target !== inputRef.current) {
+    if (event.button === 0 && inputRef.current && event.target !== inputRef.current) {
       inputRef.current.focus();
       event.preventDefault();
     }
