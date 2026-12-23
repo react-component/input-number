@@ -532,6 +532,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // Clear typing status since it may be caused by up & down key.
     // We should sync with input value.
     userTypingRef.current = false;
+    typedInputRef.current = false;
 
     const offset = shiftKeyRef.current ? getDecupleSteps(step) : step;
     let stepDecimal = getMiniDecimal(offset);
@@ -675,6 +676,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     setFocus(false);
 
     userTypingRef.current = false;
+    typedInputRef.current = false;
     // Shift+Tab can move focus away before this input receives the keyup.
     shiftKeyRef.current = false;
     wheelDeltaRef.current = 0;

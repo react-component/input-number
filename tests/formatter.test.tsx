@@ -317,6 +317,39 @@ describe('InputNumber.Formatter', () => {
       expect(input.value).toEqual('6.79');
     });
 
+    it('pads after step when the new value equals the typed one', () => {
+      const renderInput = (value: string | number) => (
+        <InputNumber<string | number>
+          value={value}
+          precision={2}
+          formatter={formatter}
+          parser={parser}
+        />
+      );
+      const { container, rerender } = render(renderInput(1));
+      const input = container.querySelector('input');
+
+      fireEvent.change(input, { target: { value: '2' } });
+      fireEvent.mouseDown(container.querySelector('.rc-input-number-action-up'));
+      rerender(renderInput(2));
+      expect(input.value).toEqual('2.00');
+    });
+
+    it('is not typing after blur without changeOnBlur', () => {
+      const formatterFn = jest.fn((num) => `${num}`);
+      const renderInput = (nextFormatter: typeof formatterFn) => (
+        <InputNumber changeOnBlur={false} formatter={nextFormatter} />
+      );
+      const { container, rerender } = render(renderInput(jest.fn((num) => `${num}`)));
+      const input = container.querySelector('input');
+
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: '2' } });
+      fireEvent.blur(input);
+      rerender(renderInput(formatterFn));
+      expect(formatterFn).toHaveBeenLastCalledWith('2', { userTyping: false, input: '2' });
+    });
+
     it('pads after step and updates when precision changes', () => {
       const { container, rerender } = render(
         <InputNumber defaultValue={999} precision={2} formatter={formatter} parser={parser} />,
