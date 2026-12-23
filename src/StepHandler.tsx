@@ -37,9 +37,11 @@ export default function StepHandler({
 
   // ======================== Step ========================
   const stepTimeoutRef = React.useRef<any>(undefined);
+  const steppingRef = React.useRef(false);
   const frameIds = React.useRef<number[]>([]);
 
   const onStopStep = () => {
+    steppingRef.current = false;
     clearTimeout(stepTimeoutRef.current);
   };
 
@@ -48,17 +50,17 @@ export default function StepHandler({
     e.preventDefault();
     onStopStep();
 
-    onStep(isUpAction, 'handler');
-
-    // Loop step for interval
-    function loopStep() {
+    steppingRef.current = true;
+    function loopStep(delay = STEP_INTERVAL) {
       onStep(isUpAction, 'handler');
 
-      stepTimeoutRef.current = setTimeout(loopStep, STEP_INTERVAL);
+      // onStep can synchronously unmount the handler and run its cleanup.
+      if (steppingRef.current) {
+        stepTimeoutRef.current = setTimeout(loopStep, delay);
+      }
     }
 
-    // First time press will wait some time to trigger loop step update
-    stepTimeoutRef.current = setTimeout(loopStep, STEP_DELAY);
+    loopStep(STEP_DELAY);
   };
 
   React.useEffect(

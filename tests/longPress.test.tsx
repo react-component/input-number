@@ -13,6 +13,22 @@ describe('InputNumber.LongPress', () => {
     jest.useRealTimers();
   });
 
+  it.each([1, 2])('stops when onStep unmounts the input on step %i', (stopAt) => {
+    const onStep = jest.fn();
+    const { container, unmount } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    onStep.mockImplementation(() => {
+      if (onStep.mock.calls.length === stopAt) {
+        unmount();
+      }
+    });
+
+    fireEvent.mouseDown(container.querySelector('.rc-input-number-action-up'));
+    act(() => {
+      jest.advanceTimersByTime(1600);
+    });
+    expect(onStep).toHaveBeenCalledTimes(stopAt);
+  });
+
   it('up button works', async () => {
     const onChange = jest.fn();
     const { container } = render(<InputNumber defaultValue={20} onChange={onChange} />);
