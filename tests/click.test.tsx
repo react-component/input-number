@@ -14,6 +14,7 @@ describe('InputNumber.Click', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     supportBigInt.mockRestore();
   });
 
@@ -43,6 +44,34 @@ describe('InputNumber.Click', () => {
   }
 
   describe('basic work', () => {
+    it.each([1, 2])('ignores mouse button %i on both step controls', (button) => {
+      jest.useFakeTimers();
+      const onChange = jest.fn();
+      const onStep = jest.fn();
+      const onMouseDown = jest.fn();
+      const { container } = render(
+        <InputNumber
+          defaultValue={10}
+          onChange={onChange}
+          onStep={onStep}
+          onMouseDown={onMouseDown}
+        />,
+      );
+      for (const action of ['up', 'down']) {
+        const control = container.querySelector(`.rc-input-number-action-${action}`);
+        expect(fireEvent.mouseDown(control, { button })).toBe(true);
+        expect(document.activeElement).not.toBe(container.querySelector('input'));
+        act(() => {
+          // Hold past the 600ms delay before the first repeat.
+          jest.advanceTimersByTime(700);
+        });
+        fireEvent.mouseUp(control, { button });
+      }
+      expect(onMouseDown).toHaveBeenCalledTimes(2);
+      expect(onStep).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
     testInputNumber(
       'up button',
       { defaultValue: 10 },

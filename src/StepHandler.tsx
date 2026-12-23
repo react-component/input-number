@@ -47,6 +47,9 @@ export default function StepHandler({
 
   // We will interval update step when hold mouse down
   const onStepMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) {
+      return;
+    }
     e.preventDefault();
     onStopStep();
 
