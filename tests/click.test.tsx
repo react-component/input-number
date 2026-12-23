@@ -43,6 +43,21 @@ describe('InputNumber.Click', () => {
   }
 
   describe('basic work', () => {
+    it.each([1, 2])('ignores mouse button %i on both step controls', (button) => {
+      const onChange = jest.fn();
+      const onStep = jest.fn();
+      const { container } = render(
+        <InputNumber defaultValue={10} onChange={onChange} onStep={onStep} />,
+      );
+      for (const action of ['up', 'down']) {
+        const control = container.querySelector(`.rc-input-number-action-${action}`);
+        fireEvent.mouseDown(control, { button });
+        fireEvent.mouseUp(control, { button });
+      }
+      expect(onStep).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
     testInputNumber(
       'up button',
       { defaultValue: 10 },
