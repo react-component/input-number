@@ -166,6 +166,93 @@ describe('InputNumber.Formatter', () => {
     expect(formatter).toHaveBeenCalledWith('1', { userTyping: true, input: '1' });
   });
 
+  // https://github.com/react-component/input-number/issues/320
+  describe('with precision', () => {
+    const formatter = (num: string | number) =>
+      `${num}`.replace(/^(-?\d+)/, (integer) => integer.replace(/\B(?=(\d{3})+$)/g, ','));
+    const parser = (str: string) => str.replace(/,/g, '');
+
+    it.each([
+      [100000, '100,000.00'],
+      [-1234.5, '-1,234.50'],
+      [1.239, '1.24'],
+      ['9007199254740993.1', '9,007,199,254,740,993.10'],
+    ])('formats %s with fixed decimals', (value, expected) => {
+      const { container } = render(
+        <InputNumber<string | number> value={value} precision={2} formatter={formatter} />,
+      );
+      expect(container.querySelector('input').value).toEqual(expected);
+    });
+
+    it('passes a dot separated value to formatter', () => {
+      const formatterFn = jest.fn((num) => `${num}`);
+      render(
+        <InputNumber value={1.5} precision={2} decimalSeparator="," formatter={formatterFn} />,
+      );
+      expect(formatterFn).toHaveBeenLastCalledWith('1.50', { userTyping: false, input: '' });
+    });
+
+    it('keeps an empty value empty', () => {
+      const { container } = render(<InputNumber precision={2} formatter={formatter} />);
+      expect(container.querySelector('input').value).toEqual('');
+    });
+
+    it('does not derive precision from step', () => {
+      const { container } = render(<InputNumber value={1} step={0.01} formatter={formatter} />);
+      expect(container.querySelector('input').value).toEqual('1');
+    });
+
+    it.each([
+      ['uncontrolled', false],
+      ['controlled', true],
+    ])('does not pad while typing but pads on blur: %s', (_, controlled) => {
+      const onChange = jest.fn();
+      const Demo = () => {
+        const [value, setValue] = React.useState<string | number>(null);
+        return (
+          <InputNumber<string | number>
+            {...(controlled ? { value } : {})}
+            precision={2}
+            formatter={formatter}
+            parser={parser}
+            onChange={(next) => {
+              onChange(next);
+              setValue(next);
+            }}
+          />
+        );
+      };
+
+      const { container } = render(<Demo />);
+      const input = container.querySelector('input');
+      fireEvent.focus(input);
+
+      fireEvent.keyDown(input, { key: '4' });
+      fireEvent.change(input, { target: { value: '1234' } });
+      fireEvent.keyUp(input, { key: '4' });
+      expect(input.value).toEqual('1,234');
+
+      fireEvent.blur(input);
+      expect(input.value).toEqual('1,234.00');
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenLastCalledWith(1234);
+    });
+
+    it('pads after step and updates when precision changes', () => {
+      const { container, rerender } = render(
+        <InputNumber defaultValue={999} precision={2} formatter={formatter} parser={parser} />,
+      );
+      const input = container.querySelector('input');
+      fireEvent.mouseDown(container.querySelector('.rc-input-number-action-up'));
+      expect(input.value).toEqual('1,000.00');
+
+      rerender(
+        <InputNumber defaultValue={999} precision={0} formatter={formatter} parser={parser} />,
+      );
+      expect(input.value).toEqual('1,000');
+    });
+  });
+
   describe('dynamic formatter', () => {
     it('uncontrolled', () => {
       const { container, rerender } = render(

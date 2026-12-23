@@ -296,11 +296,17 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   const inputValueUpdateRef = React.useRef(0);
   const mergedFormatter = React.useCallback(
     (number: string, userTyping: boolean) => {
-      if (formatter) {
-        return formatter(number, { userTyping, input: String(inputValueRef.current) });
-      }
-
       let str = typeof number === 'number' ? num2str(number) : number;
+
+      if (formatter) {
+        // Only explicit `precision` applies here. The one derived from `step` is not passed to
+        // `formatter`, and user typing should not be padded.
+        if (!userTyping && precision >= 0 && validateNumber(str)) {
+          str = toFixed(str, '.', precision);
+        }
+
+        return formatter(str, { userTyping, input: String(inputValueRef.current) });
+      }
 
       // User typing will not auto format with precision directly
       if (!userTyping) {
@@ -316,7 +322,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
       return str;
     },
-    [formatter, getPrecision, decimalSeparator],
+    [formatter, precision, getPrecision, decimalSeparator],
   );
 
   // ========================== InputValue ==========================
