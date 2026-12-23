@@ -211,6 +211,8 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   const [focus, setFocus] = React.useState(false);
 
   const userTypingRef = React.useRef(false);
+  // `userTypingRef` resets on key up. This one lasts until the input content is formatted.
+  const typedInputRef = React.useRef(false);
   const compositionRef = React.useRef(false);
   const shiftKeyRef = React.useRef(false);
   const wheelDeltaRef = React.useRef(0);
@@ -296,11 +298,17 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   const inputValueUpdateRef = React.useRef(0);
   const mergedFormatter = React.useCallback(
     (number: string, userTyping: boolean) => {
-      if (formatter) {
-        return formatter(number, { userTyping, input: String(inputValueRef.current) });
-      }
-
       let str = typeof number === 'number' ? num2str(number) : number;
+
+      if (formatter) {
+        // Only explicit `precision` applies here. The one derived from `step` is not passed to
+        // `formatter`, and user typing should not be padded.
+        if (!userTyping && precision >= 0 && validateNumber(str)) {
+          str = toFixed(str, '.', precision);
+        }
+
+        return formatter(str, { userTyping, input: String(inputValueRef.current) });
+      }
 
       // User typing will not auto format with precision directly
       if (!userTyping) {
@@ -316,7 +324,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
       return str;
     },
-    [formatter, getPrecision, decimalSeparator],
+    [formatter, precision, getPrecision, decimalSeparator],
   );
 
   // ========================== InputValue ==========================
@@ -340,6 +348,10 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   // Should always be string
   function setInputValue(newValue: DecimalClass, userTyping: boolean) {
+    if (!userTyping) {
+      typedInputRef.current = false;
+    }
+
     setInternalInputValue(
       mergedFormatter(
         // Invalidate number is sometime passed by external control, we should let it go
@@ -461,6 +473,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // Update inputValue in case input can not parse as number
     // Refresh ref value immediately since it may used by formatter
     inputValueRef.current = inputStr;
+    typedInputRef.current = true;
     setInternalInputValue(inputStr);
 
     // Parse number
@@ -519,6 +532,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // Clear typing status since it may be caused by up & down key.
     // We should sync with input value.
     userTypingRef.current = false;
+    typedInputRef.current = false;
 
     const offset = shiftKeyRef.current ? getDecupleSteps(step) : step;
     let stepDecimal = getMiniDecimal(offset);
@@ -662,6 +676,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     setFocus(false);
 
     userTypingRef.current = false;
+    typedInputRef.current = false;
     // Shift+Tab can move focus away before this input receives the keyup.
     shiftKeyRef.current = false;
     wheelDeltaRef.current = 0;
@@ -679,12 +694,20 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   };
 
   // ========================== Controlled ==========================
-  // Input by precision & formatter
+  // Input by precision
   useLayoutUpdateEffect(() => {
     if (!decimalValue.isInvalidate()) {
       setInputValue(decimalValue, false);
     }
-  }, [precision, formatter]);
+  }, [precision]);
+
+  // Input by formatter. An inline `formatter` changes on every render, so do not apply
+  // `precision` to the content which user is still typing.
+  useLayoutUpdateEffect(() => {
+    if (!decimalValue.isInvalidate()) {
+      setInputValue(decimalValue, typedInputRef.current);
+    }
+  }, [formatter]);
 
   // Input by value
   useLayoutUpdateEffect(() => {
@@ -696,8 +719,12 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // When user typing from `1.2` to `1.`, we should not convert to `1` immediately.
     // But let it go if user set `formatter`
     if (!newValue.equals(currentParsedValue) || !userTypingRef.current || formatter) {
+      // The typed value can come back after key up. It is still the content which user is typing.
+      const isTypedValue =
+        !!formatter && typedInputRef.current && newValue.equals(currentParsedValue);
+
       // Update value as effect
-      setInputValue(newValue, userTypingRef.current);
+      setInputValue(newValue, userTypingRef.current || isTypedValue);
     }
   }, [value]);
 
