@@ -717,8 +717,12 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // When user typing from `1.2` to `1.`, we should not convert to `1` immediately.
     // But let it go if user set `formatter`
     if (!newValue.equals(currentParsedValue) || !userTypingRef.current || formatter) {
+      // The typed value can come back after key up. It is still the content which user is typing.
+      const isTypedValue =
+        !!formatter && typedInputRef.current && newValue.equals(currentParsedValue);
+
       // Update value as effect
-      setInputValue(newValue, userTypingRef.current);
+      setInputValue(newValue, userTypingRef.current || isTypedValue);
     }
   }, [value]);
 

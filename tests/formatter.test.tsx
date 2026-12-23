@@ -284,6 +284,39 @@ describe('InputNumber.Formatter', () => {
       expect(input.value).toEqual('5.00');
     });
 
+    it('keeps typed decimals when the controlled value is updated after key up', () => {
+      const onChange = jest.fn();
+      const renderInput = (value: string | number) => (
+        <InputNumber<string | number>
+          value={value}
+          precision={2}
+          formatter={formatter}
+          parser={parser}
+          onChange={onChange}
+        />
+      );
+      const { container, rerender } = render(renderInput(1));
+      const input = container.querySelector('input');
+
+      fireEvent.focus(input);
+      fireEvent.keyDown(input, { key: '4' });
+      fireEvent.change(input, { target: { value: '1.234' } });
+      fireEvent.keyUp(input, { key: '4' });
+      expect(onChange).toHaveBeenLastCalledWith(1.234);
+      rerender(renderInput(1.234));
+      expect(input.value).toEqual('1.234');
+
+      // Not the typed value, so format it
+      rerender(renderInput(5));
+      expect(input.value).toEqual('5.00');
+
+      fireEvent.change(input, { target: { value: '6.789' } });
+      rerender(renderInput(6.789));
+      expect(input.value).toEqual('6.789');
+      fireEvent.blur(input);
+      expect(input.value).toEqual('6.79');
+    });
+
     it('pads after step and updates when precision changes', () => {
       const { container, rerender } = render(
         <InputNumber defaultValue={999} precision={2} formatter={formatter} parser={parser} />,
