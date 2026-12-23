@@ -211,6 +211,8 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   const [focus, setFocus] = React.useState(false);
 
   const userTypingRef = React.useRef(false);
+  // `userTypingRef` resets on key up. This one lasts until the input content is formatted.
+  const typedInputRef = React.useRef(false);
   const compositionRef = React.useRef(false);
   const shiftKeyRef = React.useRef(false);
   const wheelDeltaRef = React.useRef(0);
@@ -346,6 +348,10 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   // Should always be string
   function setInputValue(newValue: DecimalClass, userTyping: boolean) {
+    if (!userTyping) {
+      typedInputRef.current = false;
+    }
+
     setInternalInputValue(
       mergedFormatter(
         // Invalidate number is sometime passed by external control, we should let it go
@@ -467,6 +473,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // Update inputValue in case input can not parse as number
     // Refresh ref value immediately since it may used by formatter
     inputValueRef.current = inputStr;
+    typedInputRef.current = true;
     setInternalInputValue(inputStr);
 
     // Parse number
@@ -685,12 +692,20 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   };
 
   // ========================== Controlled ==========================
-  // Input by precision & formatter
+  // Input by precision
   useLayoutUpdateEffect(() => {
     if (!decimalValue.isInvalidate()) {
       setInputValue(decimalValue, false);
     }
-  }, [precision, formatter]);
+  }, [precision]);
+
+  // Input by formatter. An inline `formatter` changes on every render, so do not apply
+  // `precision` to the content which user is still typing.
+  useLayoutUpdateEffect(() => {
+    if (!decimalValue.isInvalidate()) {
+      setInputValue(decimalValue, typedInputRef.current);
+    }
+  }, [formatter]);
 
   // Input by value
   useLayoutUpdateEffect(() => {

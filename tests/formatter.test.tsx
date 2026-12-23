@@ -238,6 +238,52 @@ describe('InputNumber.Formatter', () => {
       expect(onChange).toHaveBeenLastCalledWith(1234);
     });
 
+    it.each([
+      ['uncontrolled', false],
+      ['controlled', true],
+    ])('keeps typed decimals when formatter reference changes: %s', (_, controlled) => {
+      const Demo = () => {
+        const [value, setValue] = React.useState<string | number>(null);
+        const [, update] = React.useState({});
+        return (
+          <>
+            <InputNumber<string | number>
+              {...(controlled ? { value } : {})}
+              precision={2}
+              formatter={(num) => formatter(num)}
+              parser={parser}
+              onChange={setValue}
+            />
+            <button type="button" onClick={() => update({})} />
+          </>
+        );
+      };
+
+      const { container } = render(<Demo />);
+      const input = container.querySelector('input');
+      const rerender = () => fireEvent.click(container.querySelector('button'));
+
+      fireEvent.focus(input);
+      fireEvent.keyDown(input, { key: '4' });
+      fireEvent.change(input, { target: { value: '1.234' } });
+      expect(input.value).toEqual('1.234');
+      fireEvent.keyUp(input, { key: '4' });
+      rerender();
+      expect(input.value).toEqual('1.234');
+
+      fireEvent.blur(input);
+      expect(input.value).toEqual('1.23');
+      rerender();
+      expect(input.value).toEqual('1.23');
+
+      fireEvent.mouseDown(container.querySelector('.rc-input-number-action-up'));
+      expect(input.value).toEqual('2.23');
+      fireEvent.change(input, { target: { value: '5' } });
+      fireEvent.keyDown(input, { which: KeyCode.ENTER, keyCode: KeyCode.ENTER, key: 'Enter' });
+      rerender();
+      expect(input.value).toEqual('5.00');
+    });
+
     it('pads after step and updates when precision changes', () => {
       const { container, rerender } = render(
         <InputNumber defaultValue={999} precision={2} formatter={formatter} parser={parser} />,
