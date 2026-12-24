@@ -38,7 +38,14 @@ export default function StepHandler({
   // ======================== Step ========================
   const stepTimeoutRef = React.useRef<any>(undefined);
   const steppingRef = React.useRef(false);
-  const frameIds = React.useRef<number[]>([]);
+  const stopFrameRef = React.useRef<number | null>(null);
+
+  const cancelPendingStop = () => {
+    if (stopFrameRef.current !== null) {
+      raf.cancel(stopFrameRef.current);
+      stopFrameRef.current = null;
+    }
+  };
 
   const onStopStep = () => {
     steppingRef.current = false;
@@ -51,6 +58,10 @@ export default function StepHandler({
       return;
     }
     e.preventDefault();
+    // Keep an early release queued for this press, but not for a later one.
+    if (steppingRef.current) {
+      cancelPendingStop();
+    }
     onStopStep();
 
     steppingRef.current = true;
@@ -69,9 +80,7 @@ export default function StepHandler({
   React.useEffect(
     () => () => {
       onStopStep();
-      frameIds.current.forEach((id) => {
-        raf.cancel(id);
-      });
+      cancelPendingStop();
     },
     [],
   );
@@ -89,21 +98,30 @@ export default function StepHandler({
   );
 
   // fix: https://github.com/ant-design/ant-design/issues/43088
-  // In Safari, When we fire onmousedown and onmouseup events in quick succession,
-  // there may be a problem that the onmouseup events are executed first,
-  // resulting in a disordered program execution.
-  // So, we need to use requestAnimationFrame to ensure that the onmouseup event is executed after the onmousedown event.
-  const safeOnStopStep = () => frameIds.current.push(raf(onStopStep));
+  // Only defer a release that arrives before its press. Stopping an active
+  // press immediately leaves a second release in this frame for the next press.
+  const onStepMouseUp = (event: React.MouseEvent) => {
+    if (event.button !== 0) {
+      return;
+    }
+    if (steppingRef.current) {
+      cancelPendingStop();
+      onStopStep();
+    } else if (stopFrameRef.current === null) {
+      stopFrameRef.current = raf(() => {
+        stopFrameRef.current = null;
+        onStopStep();
+      });
+    }
+  };
 
   return (
     <span
       unselectable="on"
       role="button"
-      onMouseUp={safeOnStopStep}
-      onMouseLeave={safeOnStopStep}
-      onMouseDown={(e) => {
-        onStepMouseDown(e);
-      }}
+      onMouseUp={onStepMouseUp}
+      onMouseLeave={onStopStep}
+      onMouseDown={onStepMouseDown}
       aria-label={isUpAction ? 'Increase Value' : 'Decrease Value'}
       aria-disabled={disabled}
       className={mergedClassName}

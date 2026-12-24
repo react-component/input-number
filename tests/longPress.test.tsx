@@ -29,6 +29,69 @@ describe('InputNumber.LongPress', () => {
     expect(onStep).toHaveBeenCalledTimes(stopAt);
   });
 
+  it.each([1, 2])('keeps a primary press active after releasing button %i', (button) => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+    fireEvent.mouseDown(up, { button: 0, buttons: 1 });
+    fireEvent.mouseDown(up, { button });
+    fireEvent.mouseUp(up, { button, buttons: 1 });
+    act(() => {
+      jest.advanceTimersByTime(650);
+    });
+    expect(onStep).toHaveBeenCalledTimes(2);
+    fireEvent.mouseUp(up, { button: 0 });
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(onStep).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not let a queued stop cancel the next press', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const down = container.querySelector('.rc-input-number-action-down');
+    fireEvent.mouseDown(down);
+    fireEvent.mouseUp(down);
+    fireEvent.mouseDown(down);
+    act(() => {
+      jest.advanceTimersByTime(650);
+    });
+    expect(onStep).toHaveBeenCalledTimes(3);
+    fireEvent.mouseLeave(down);
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(onStep).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops a reordered Safari release that arrives before the press', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+    fireEvent.mouseUp(up);
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(800);
+    });
+    expect(onStep).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the second release when two clicks share one frame', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+    fireEvent.mouseDown(up);
+    fireEvent.mouseUp(up);
+    // Like the existing Safari case, but without an intervening animation frame.
+    fireEvent.mouseUp(up);
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onStep).toHaveBeenCalledTimes(2);
+  });
+
   it('up button works', async () => {
     const onChange = jest.fn();
     const { container } = render(<InputNumber defaultValue={20} onChange={onChange} />);
