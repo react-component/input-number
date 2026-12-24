@@ -77,6 +77,21 @@ describe('InputNumber.LongPress', () => {
     expect(onStep).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the second release when two clicks share one frame', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+    fireEvent.mouseDown(up);
+    fireEvent.mouseUp(up);
+    // Like the existing Safari case, but without an intervening animation frame.
+    fireEvent.mouseUp(up);
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onStep).toHaveBeenCalledTimes(2);
+  });
+
   it('up button works', async () => {
     const onChange = jest.fn();
     const { container } = render(<InputNumber defaultValue={20} onChange={onChange} />);
