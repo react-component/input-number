@@ -38,7 +38,14 @@ export default function StepHandler({
   // ======================== Step ========================
   const stepTimeoutRef = React.useRef<any>(undefined);
   const steppingRef = React.useRef(false);
-  const frameIds = React.useRef<number[]>([]);
+  const stopFrameRef = React.useRef<number | null>(null);
+
+  const cancelPendingStop = () => {
+    if (stopFrameRef.current !== null) {
+      raf.cancel(stopFrameRef.current);
+      stopFrameRef.current = null;
+    }
+  };
 
   const onStopStep = () => {
     steppingRef.current = false;
@@ -51,6 +58,11 @@ export default function StepHandler({
       return;
     }
     e.preventDefault();
+    // A release queued during a previous press belongs to that press.
+    // Keep the Safari workaround when the release came before any press.
+    if (steppingRef.current) {
+      cancelPendingStop();
+    }
     onStopStep();
 
     steppingRef.current = true;
@@ -69,9 +81,7 @@ export default function StepHandler({
   React.useEffect(
     () => () => {
       onStopStep();
-      frameIds.current.forEach((id) => {
-        raf.cancel(id);
-      });
+      cancelPendingStop();
     },
     [],
   );
@@ -93,14 +103,25 @@ export default function StepHandler({
   // there may be a problem that the onmouseup events are executed first,
   // resulting in a disordered program execution.
   // So, we need to use requestAnimationFrame to ensure that the onmouseup event is executed after the onmousedown event.
-  const safeOnStopStep = () => frameIds.current.push(raf(onStopStep));
+  const safeOnStopStep = () => {
+    if (stopFrameRef.current === null) {
+      stopFrameRef.current = raf(() => {
+        stopFrameRef.current = null;
+        onStopStep();
+      });
+    }
+  };
 
   return (
     <span
       unselectable="on"
       role="button"
-      onMouseUp={safeOnStopStep}
-      onMouseLeave={safeOnStopStep}
+      onMouseUp={(e) => {
+        if (e.button === 0) safeOnStopStep();
+      }}
+      onMouseLeave={() => {
+        if (steppingRef.current) safeOnStopStep();
+      }}
       onMouseDown={(e) => {
         onStepMouseDown(e);
       }}
