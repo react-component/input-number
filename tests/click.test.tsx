@@ -243,6 +243,21 @@ describe('InputNumber.Click', () => {
     expect(onStep).toHaveBeenCalledWith(1, expect.objectContaining({ offset: 1 }));
   });
 
+  it('ignores a disabled Shift click before programmatic focus and wheel input', () => {
+    const onStep = jest.fn();
+    const props = { defaultValue: 0, changeOnWheel: true, onStep };
+    const { container, rerender } = render(<InputNumber {...props} disabled />);
+
+    fireEvent.mouseDown(container.querySelector('.rc-input-number'), { shiftKey: true });
+    fireEvent.keyUp(document.body, { key: 'Shift' });
+    rerender(<InputNumber {...props} />);
+
+    const input = container.querySelector('input');
+    act(() => input.focus());
+    fireEvent.wheel(input, { deltaY: -100 });
+    expect(onStep).toHaveBeenCalledWith(1, expect.objectContaining({ emitter: 'wheel' }));
+  });
+
   it('uses Shift held before focus and follows modifier changes during a hold', () => {
     jest.useFakeTimers();
     const onStep = jest.fn();
