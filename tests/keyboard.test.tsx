@@ -1,7 +1,7 @@
 import { KeyCode } from '@rc-component/util';
 import React from 'react';
 import InputNumber, { type InputNumberRef } from '../src';
-import { fireEvent, render } from './util/wrapper';
+import { act, fireEvent, render } from './util/wrapper';
 
 describe('InputNumber.Keyboard', () => {
   it('up', () => {
@@ -13,6 +13,41 @@ describe('InputNumber.Keyboard', () => {
       keyCode: KeyCode.UP,
     });
     expect(onChange).toHaveBeenCalledWith(1);
+  });
+
+  it('leaves arrow keys to a suffix select', () => {
+    const onChange = jest.fn();
+    const onStep = jest.fn();
+    const { getByRole } = render(
+      <InputNumber
+        defaultValue={10}
+        onChange={onChange}
+        onStep={onStep}
+        suffix={
+          <select>
+            <option>kg</option>
+            <option>lb</option>
+          </select>
+        }
+      />,
+    );
+    const select = getByRole('combobox');
+
+    act(() => select.focus());
+    expect(fireEvent.keyDown(select, { key: 'ArrowDown' })).toBe(true);
+    expect(document.activeElement).toBe(select);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onStep).not.toHaveBeenCalled();
+  });
+
+  it('does not submit the number when pressing Enter on a prefix button', () => {
+    const onPressEnter = jest.fn();
+    const { getByRole } = render(
+      <InputNumber prefix={<button type="button">Unit</button>} onPressEnter={onPressEnter} />,
+    );
+
+    fireEvent.keyDown(getByRole('button', { name: 'Unit' }), { key: 'Enter' });
+    expect(onPressEnter).not.toHaveBeenCalled();
   });
 
   it('up with pressing shift key', () => {
