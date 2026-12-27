@@ -228,6 +228,30 @@ describe('InputNumber.Click', () => {
     jest.useRealTimers();
   });
 
+  it('uses Shift held before focus and follows modifier changes during a hold', () => {
+    jest.useFakeTimers();
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={0} onStep={onStep} />);
+    const input = container.querySelector('input');
+    const button = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseDown(button, { shiftKey: true });
+    expect(onStep).toHaveBeenLastCalledWith(10, expect.objectContaining({ emitter: 'handler' }));
+
+    fireEvent.keyUp(input, { key: 'Control', shiftKey: true });
+    act(() => {
+      jest.advanceTimersByTime(600);
+    });
+    expect(onStep).toHaveBeenLastCalledWith(20, expect.anything());
+
+    fireEvent.keyUp(input, { key: 'Shift', shiftKey: false });
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(onStep).toHaveBeenLastCalledWith(21, expect.anything());
+    fireEvent.mouseUp(button);
+  });
+
   it('click down button with pressing shift key', () => {
     const onChange = jest.fn();
     const onStep = jest.fn();

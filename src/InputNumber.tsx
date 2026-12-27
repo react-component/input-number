@@ -596,9 +596,9 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     }
   };
 
-  const onKeyUp = () => {
+  const onKeyUp: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
     userTypingRef.current = false;
-    shiftKeyRef.current = false;
+    shiftKeyRef.current = event.shiftKey;
   };
 
   const onInternalWheel = useEvent((event: WheelEvent) => {
@@ -798,6 +798,12 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
         [`${prefixCls}-out-of-range`]: !decimalValue.isInvalidate() && !isInRange(decimalValue),
       })}
       style={{ ...styles?.root, ...style }}
+      onMouseDownCapture={(event) => {
+        // The first step runs before the control focuses the input.
+        if (event.button === 0 && event.shiftKey) {
+          shiftKeyRef.current = true;
+        }
+      }}
       onMouseDown={onInternalMouseDown}
       onMouseUp={onMouseUp}
       onMouseLeave={onMouseLeave}
