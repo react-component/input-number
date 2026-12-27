@@ -95,7 +95,9 @@ describe('InputNumber.Props', () => {
         fireEvent.keyDown(container.querySelector('.rc-input-number-action-down'), {
           shiftKey: true,
         });
-        fireEvent.mouseDown(container.querySelector('.rc-input-number-action-down'));
+        fireEvent.mouseDown(container.querySelector('.rc-input-number-action-down'), {
+          shiftKey: true,
+        });
 
         expect(onChange).toHaveBeenCalledWith(-5 * (i + 1) * 10);
       }
@@ -134,7 +136,9 @@ describe('InputNumber.Props', () => {
         fireEvent.keyDown(container.querySelector('.rc-input-number-action-down'), {
           shiftKey: true,
         });
-        fireEvent.mouseDown(container.querySelector('.rc-input-number-action-down'));
+        fireEvent.mouseDown(container.querySelector('.rc-input-number-action-down'), {
+          shiftKey: true,
+        });
       }
 
       expect(onChange).toHaveBeenCalledWith('-0.00000001'); // -1e-8

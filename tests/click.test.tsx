@@ -228,6 +228,21 @@ describe('InputNumber.Click', () => {
     jest.useRealTimers();
   });
 
+  it('does not retain a Shift click while disabled after re-enabling', () => {
+    const onStep = jest.fn();
+    const { container, rerender } = render(
+      <InputNumber disabled defaultValue={0} onStep={onStep} />,
+    );
+
+    fireEvent.mouseDown(container.querySelector('.rc-input-number'), { shiftKey: true });
+    fireEvent.keyUp(document.body, { key: 'Shift' });
+    rerender(<InputNumber defaultValue={0} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+    fireEvent.mouseDown(up);
+    fireEvent.mouseUp(up);
+    expect(onStep).toHaveBeenCalledWith(1, expect.objectContaining({ offset: 1 }));
+  });
+
   it('uses Shift held before focus and follows modifier changes during a hold', () => {
     jest.useFakeTimers();
     const onStep = jest.fn();

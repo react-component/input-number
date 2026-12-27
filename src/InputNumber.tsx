@@ -800,8 +800,8 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
       style={{ ...styles?.root, ...style }}
       onMouseDownCapture={(event) => {
         // The first step runs before the control focuses the input.
-        if (event.button === 0 && event.shiftKey) {
-          shiftKeyRef.current = true;
+        if (event.button === 0) {
+          shiftKeyRef.current = event.shiftKey;
         }
       }}
       onMouseDown={onInternalMouseDown}
