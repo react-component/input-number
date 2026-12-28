@@ -1,4 +1,4 @@
-import { KeyCode } from '@rc-component/util';
+import { KeyCode, resetWarned } from '@rc-component/util';
 import React from 'react';
 import InputNumber from '../src';
 import { fireEvent, render } from './util/wrapper';
@@ -107,6 +107,59 @@ describe('InputNumber.Cursor', () => {
         expect(cursorInput(input, 6)).toEqual(6);
       });
     });
+  });
+
+  it('does not restore an unsupported number input selection', () => {
+    const onChange = jest.fn();
+    resetWarned();
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { getByRole } = render(
+        <InputNumber
+          type="number"
+          defaultValue={1}
+          formatter={(value) => Number(value).toFixed(2)}
+          onChange={onChange}
+        />,
+      );
+      const input = getByRole('spinbutton') as HTMLInputElement;
+      fireEvent.focus(input);
+      expect(input.selectionStart).toBeNull();
+      fireEvent.change(input, { target: { value: '2' } });
+      expect(input.value).toEqual('2.00');
+      expect(onChange).toHaveBeenCalledWith(2);
+      expect(error.mock.calls.flat().join(' ')).not.toContain(
+        'Something warning of cursor restore',
+      );
+    } finally {
+      error.mockRestore();
+      resetWarned();
+    }
+  });
+
+  it('does not restore a previous text selection after the input type changes', () => {
+    const formatter = (value) => Number(value).toFixed(2);
+    resetWarned();
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { getByRole, rerender } = render(
+        <InputNumber defaultValue={1} formatter={formatter} />,
+      );
+      const input = getByRole('spinbutton') as HTMLInputElement;
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: '2' } });
+      expect(input.value).toEqual('2.00');
+
+      rerender(<InputNumber type="number" value={3} formatter={formatter} />);
+      expect(input.value).toEqual('3.00');
+      expect(input.selectionStart).toBeNull();
+      expect(error.mock.calls.flat().join(' ')).not.toContain(
+        'Something warning of cursor restore',
+      );
+    } finally {
+      error.mockRestore();
+      resetWarned();
+    }
   });
 
   describe('append string', () => {
