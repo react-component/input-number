@@ -628,7 +628,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   });
 
   React.useEffect(() => {
-    if (changeOnWheel && focus) {
+    if (changeOnWheel && focus && !readOnly) {
       const onWheel = (event: WheelEvent) => {
         onInternalWheel(event);
         event.preventDefault();
@@ -646,7 +646,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
         };
       }
     }
-  }, [changeOnWheel, focus, onInternalWheel]);
+  }, [changeOnWheel, focus, readOnly, onInternalWheel]);
 
   // >>> Focus & Blur
   const onBlur: React.FocusEventHandler<HTMLDivElement> = (event) => {
