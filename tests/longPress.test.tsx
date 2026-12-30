@@ -68,6 +68,24 @@ describe('InputNumber.LongPress', () => {
     fireEvent.mouseUp(up);
   });
 
+  it('stops repeating when a context menu opens during a long press', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(1050);
+    });
+    expect(onStep).toHaveBeenCalledTimes(4);
+
+    fireEvent.contextMenu(up, { button: 2, buttons: 3 });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onStep).toHaveBeenCalledTimes(4);
+  });
+
   it('keeps repeating when a parent prevents the context menu', () => {
     const onStep = jest.fn();
     const { container } = render(
