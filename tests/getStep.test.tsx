@@ -8,7 +8,8 @@ describe('InputNumber.getStep', () => {
       <InputNumber<number>
         defaultValue={99}
         getStep={(value, { type }) => {
-          const above = value > 100 || (value === 100 && type === 'up');
+          const current = Number(value);
+          const above = current > 100 || (current === 100 && type === 'up');
           return above ? 5 : 1;
         }}
         onStep={onStep}
@@ -35,7 +36,7 @@ describe('InputNumber.getStep', () => {
       const { container } = render(
         <InputNumber<number>
           defaultValue={9}
-          getStep={(value) => (value < 10 ? 1 : 3)}
+          getStep={(value) => (Number(value) < 10 ? 1 : 3)}
           onChange={onChange}
         />,
       );
@@ -49,6 +50,19 @@ describe('InputNumber.getStep', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('passes a string in stringMode even with a numeric defaultValue', () => {
+    const { container } = render(
+      <InputNumber<number>
+        stringMode
+        defaultValue={9}
+        getStep={(value) => (typeof value === 'string' && value.endsWith('9') ? '0.1' : 1)}
+      />,
+    );
+    const input = container.querySelector('input');
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(input.value).toBe('9.1');
   });
 
   it('uses the exact string value on wheel steps and clamps the result', () => {

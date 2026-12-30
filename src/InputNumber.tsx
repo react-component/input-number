@@ -123,7 +123,7 @@ export interface InputNumberProps<T extends ValueType = ValueType>
   max?: T;
   step?: ValueType;
   /** Resolve the base step for this action. Return undefined to use step. */
-  getStep?: (value: T | null, info: StepInfo) => ValueType | undefined;
+  getStep?: (value: ValueType | null, info: StepInfo) => ValueType | undefined;
   tabIndex?: number;
   controls?: boolean;
   prefix?: React.ReactNode;
