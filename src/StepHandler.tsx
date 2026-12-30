@@ -55,12 +55,11 @@ export default function StepHandler({
       return;
     }
     e.preventDefault();
-    // Keep an early release queued for this press, but not for a later one.
-    if (steppingRef.current) {
-      onStopStep();
-    }
-
-    steppingRef.current = true;
+    // Consume a reordered mouseup on this press. It still steps once, but
+    // must not repeat or keep a release queued for the next click.
+    const alreadyReleased = stopFrameRef.current !== null;
+    onStopStep();
+    steppingRef.current = !alreadyReleased;
     function loopStep(delay = STEP_INTERVAL) {
       onStep(isUpAction, 'handler');
 

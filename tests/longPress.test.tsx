@@ -107,6 +107,28 @@ describe('InputNumber.LongPress', () => {
     expect(onStep).toHaveBeenCalledTimes(1);
   });
 
+  it('consumes both early releases when two reordered clicks share a frame', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseUp(up);
+    fireEvent.mouseDown(up);
+    fireEvent.mouseUp(up);
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(950);
+    });
+    expect(onStep).toHaveBeenCalledTimes(2);
+
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(650);
+    });
+    expect(onStep).toHaveBeenCalledTimes(4);
+    fireEvent.mouseUp(up);
+  });
+
   it('keeps the second release when two clicks share one frame', () => {
     const onStep = jest.fn();
     const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
