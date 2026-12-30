@@ -533,8 +533,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     let offset = resolvedStep ?? step;
     if (shiftKeyRef.current) {
       // A resolver may return a formatted decimal or scientific notation.
-      const baseStep =
-        typeof resolvedStep === 'string' ? getMiniDecimal(resolvedStep).toString() : offset;
+      const baseStep = resolvedStep == null ? step : getMiniDecimal(resolvedStep).toString();
       offset = getDecupleSteps(baseStep);
     }
     let stepDecimal = getMiniDecimal(offset);

@@ -85,7 +85,7 @@ describe('InputNumber.getStep', () => {
     expect(input.value).toBe('8');
   });
 
-  it.each(['1.00', '1e-7'])('scales a resolved string step %s with Shift', (increment) => {
+  it.each(['1.00', '1e-7', 1e21])('scales a resolved step %s with Shift', (increment) => {
     const onChange = jest.fn();
     const { container } = render(<InputNumber getStep={() => increment} onChange={onChange} />);
     fireEvent.keyDown(container.querySelector('input'), { key: 'ArrowUp', shiftKey: true });
