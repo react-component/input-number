@@ -38,9 +38,13 @@ export default function StepHandler({
   // ======================== Step ========================
   const stepTimeoutRef = React.useRef<any>(undefined);
   const steppingRef = React.useRef(false);
-  const frameIds = React.useRef<number[]>([]);
+  const stopFrameRef = React.useRef<number | null>(null);
 
   const onStopStep = () => {
+    if (stopFrameRef.current !== null) {
+      raf.cancel(stopFrameRef.current);
+      stopFrameRef.current = null;
+    }
     steppingRef.current = false;
     clearTimeout(stepTimeoutRef.current);
   };
@@ -51,9 +55,11 @@ export default function StepHandler({
       return;
     }
     e.preventDefault();
+    // Consume a reordered mouseup on this press. It still steps once, but
+    // must not repeat or keep a release queued for the next click.
+    const alreadyReleased = stopFrameRef.current !== null;
     onStopStep();
-
-    steppingRef.current = true;
+    steppingRef.current = !alreadyReleased;
     function loopStep(delay = STEP_INTERVAL) {
       onStep(isUpAction, 'handler');
 
@@ -66,15 +72,7 @@ export default function StepHandler({
     loopStep(STEP_DELAY);
   };
 
-  React.useEffect(
-    () => () => {
-      onStopStep();
-      frameIds.current.forEach((id) => {
-        raf.cancel(id);
-      });
-    },
-    [],
-  );
+  React.useEffect(() => onStopStep, []);
 
   // ======================= Render =======================
   const actionClassName = `${prefixCls}-action`;
@@ -89,21 +87,30 @@ export default function StepHandler({
   );
 
   // fix: https://github.com/ant-design/ant-design/issues/43088
-  // In Safari, When we fire onmousedown and onmouseup events in quick succession,
-  // there may be a problem that the onmouseup events are executed first,
-  // resulting in a disordered program execution.
-  // So, we need to use requestAnimationFrame to ensure that the onmouseup event is executed after the onmousedown event.
-  const safeOnStopStep = () => frameIds.current.push(raf(onStopStep));
+  // In Safari, rapid clicks may cause mouseup to fire before mousedown.
+  // Only defer a release that arrives before its press. Stopping an active
+  // press immediately leaves a second release in this frame for the next press.
+  const onStepMouseUp = (event: React.MouseEvent) => {
+    if (event.button !== 0) {
+      return;
+    }
+    if (steppingRef.current) {
+      onStopStep();
+    } else if (stopFrameRef.current === null) {
+      stopFrameRef.current = raf(() => {
+        stopFrameRef.current = null;
+        onStopStep();
+      });
+    }
+  };
 
   return (
     <span
       unselectable="on"
       role="button"
-      onMouseUp={safeOnStopStep}
-      onMouseLeave={safeOnStopStep}
-      onMouseDown={(e) => {
-        onStepMouseDown(e);
-      }}
+      onMouseUp={onStepMouseUp}
+      onMouseLeave={onStopStep}
+      onMouseDown={onStepMouseDown}
       aria-label={isUpAction ? 'Increase Value' : 'Decrease Value'}
       aria-disabled={disabled}
       className={mergedClassName}
