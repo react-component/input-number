@@ -18,8 +18,13 @@ export default function useCursor(
 
   function recordCursor() {
     // Record position
+    selectionRef.current = null;
     try {
       const { selectionStart: start, selectionEnd: end, value } = input;
+      // Inputs such as type="number" do not support the selection API.
+      if (start === null || end === null) {
+        return;
+      }
       const beforeTxt = value.substring(0, start);
       const afterTxt = value.substring(end);
 
@@ -45,7 +50,12 @@ export default function useCursor(
   function restoreCursor() {
     if (input && selectionRef.current && focused) {
       try {
-        const { value } = input;
+        const { selectionStart, selectionEnd, value } = input;
+        // The input type may have changed since the cursor was recorded.
+        if (selectionStart === null || selectionEnd === null) {
+          selectionRef.current = null;
+          return;
+        }
         const { beforeTxt, afterTxt, start } = selectionRef.current;
 
         let startPos = value.length;
