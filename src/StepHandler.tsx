@@ -110,6 +110,7 @@ export default function StepHandler({
       role="button"
       onMouseUp={onStepMouseUp}
       onMouseLeave={onStopStep}
+      onContextMenu={onStopStep}
       onMouseDown={onStepMouseDown}
       aria-label={isUpAction ? 'Increase Value' : 'Decrease Value'}
       aria-disabled={disabled}
