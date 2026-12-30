@@ -87,6 +87,7 @@ export default function StepHandler({
   );
 
   // fix: https://github.com/ant-design/ant-design/issues/43088
+  // In Safari, rapid clicks may cause mouseup to fire before mousedown.
   // Only defer a release that arrives before its press. Stopping an active
   // press immediately leaves a second release in this frame for the next press.
   const onStepMouseUp = (event: React.MouseEvent) => {
