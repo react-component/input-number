@@ -47,6 +47,84 @@ describe('InputNumber.LongPress', () => {
     expect(onStep).toHaveBeenCalledTimes(2);
   });
 
+  it('stops on context menu even when Safari omits mouseup', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseDown(up, { button: 0, buttons: 1 });
+    fireEvent.mouseDown(up, { button: 2, buttons: 3 });
+    expect(fireEvent.contextMenu(up, { button: 2, buttons: 3 })).toBe(true);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onStep).toHaveBeenCalledTimes(1);
+
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(650);
+    });
+    expect(onStep).toHaveBeenCalledTimes(3);
+    fireEvent.mouseUp(up);
+  });
+
+  it('stops repeating when a context menu opens during a long press', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(1050);
+    });
+    expect(onStep).toHaveBeenCalledTimes(4);
+
+    fireEvent.contextMenu(up, { button: 2, buttons: 3 });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(onStep).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps repeating when a parent prevents the context menu', () => {
+    const onStep = jest.fn();
+    const { container } = render(
+      <div onContextMenu={(event) => event.preventDefault()}>
+        <InputNumber defaultValue={1} onStep={onStep} />
+      </div>,
+    );
+    const up = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseDown(up, { button: 0, buttons: 1 });
+    fireEvent.mouseDown(up, { button: 2, buttons: 3 });
+    expect(fireEvent.contextMenu(up, { button: 2, buttons: 3 })).toBe(false);
+    fireEvent.mouseUp(up, { button: 2, buttons: 1 });
+    act(() => {
+      jest.advanceTimersByTime(650);
+    });
+    expect(onStep).toHaveBeenCalledTimes(2);
+    fireEvent.mouseUp(up);
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(onStep).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not stop a fresh press after a context menu', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseDown(up);
+    fireEvent.contextMenu(up);
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(650);
+    });
+    expect(onStep).toHaveBeenCalledTimes(3);
+    fireEvent.mouseUp(up);
+  });
+
   it('does not let a queued stop cancel the next press', () => {
     const onStep = jest.fn();
     const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
