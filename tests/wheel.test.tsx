@@ -69,6 +69,27 @@ describe('InputNumber.Wheel', () => {
     expect(onChange).toHaveBeenCalledWith(-1);
   });
 
+  it('lets a read-only input scroll without accumulating steps', () => {
+    const onChange = jest.fn();
+    const field = (readOnly: boolean) => (
+      <InputNumber changeOnWheel readOnly={readOnly} onChange={onChange} />
+    );
+    const { container, rerender } = render(field(false));
+    const input = container.querySelector('input');
+    fireEvent.focus(input);
+    fireEvent.wheel(input, { deltaY: -50 });
+
+    rerender(field(true));
+    expect(fireEvent.wheel(input, { deltaY: -100 })).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+
+    rerender(field(false));
+    expect(fireEvent.wheel(input, { deltaY: -50 })).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.wheel(input, { deltaY: -50 });
+    expect(onChange).toHaveBeenCalledWith(1);
+  });
+
   it('wheel is limited to range', () => {
     const onChange = jest.fn();
     const { container } = render(
