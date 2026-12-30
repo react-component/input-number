@@ -82,6 +82,25 @@ describe('InputNumber.LongPress', () => {
     fireEvent.mouseUp(up);
   });
 
+  it('expires an unmatched release before a later hold', () => {
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseUp(up);
+    act(() => {
+      jest.advanceTimersByTime(32);
+    });
+    expect(onStep).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(up);
+    act(() => {
+      jest.advanceTimersByTime(650);
+    });
+    expect(onStep).toHaveBeenCalledTimes(2);
+    fireEvent.mouseUp(up);
+  });
+
   it('coalesces duplicate early releases for the same press', () => {
     const onStep = jest.fn();
     const { container } = render(<InputNumber defaultValue={1} onStep={onStep} />);
