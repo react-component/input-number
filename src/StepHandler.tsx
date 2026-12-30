@@ -38,6 +38,7 @@ export default function StepHandler({
   // ======================== Step ========================
   const stepTimeoutRef = React.useRef<any>(undefined);
   const steppingRef = React.useRef(false);
+  const contextMenuRef = React.useRef<MouseEvent | null>(null);
   const stopFrameRef = React.useRef<number | null>(null);
 
   const onStopStep = () => {
@@ -45,6 +46,7 @@ export default function StepHandler({
       raf.cancel(stopFrameRef.current);
       stopFrameRef.current = null;
     }
+    contextMenuRef.current = null;
     steppingRef.current = false;
     clearTimeout(stepTimeoutRef.current);
   };
@@ -61,6 +63,13 @@ export default function StepHandler({
     onStopStep();
     steppingRef.current = !alreadyReleased;
     function loopStep(delay = STEP_INTERVAL) {
+      // Check after propagation so ancestors can prevent the native menu.
+      // An open menu can swallow mouseup and leave the step timer running.
+      if (contextMenuRef.current && !contextMenuRef.current.defaultPrevented) {
+        onStopStep();
+        return;
+      }
+      contextMenuRef.current = null;
       onStep(isUpAction, 'handler');
 
       // onStep can synchronously unmount the handler and run its cleanup.
@@ -110,7 +119,11 @@ export default function StepHandler({
       role="button"
       onMouseUp={onStepMouseUp}
       onMouseLeave={onStopStep}
-      onContextMenu={onStopStep}
+      onContextMenu={(event) => {
+        if (steppingRef.current) {
+          contextMenuRef.current = event.nativeEvent;
+        }
+      }}
       onMouseDown={onStepMouseDown}
       aria-label={isUpAction ? 'Increase Value' : 'Decrease Value'}
       aria-disabled={disabled}
