@@ -4,7 +4,7 @@ import InputNumber, { InputNumberProps } from '../src';
 import { KeyCode } from '@rc-component/util';
 
 jest.mock('@rc-component/mini-decimal/lib/supportUtil');
-const { supportBigInt } = require('@rc-component/mini-decimal/lib/supportUtil');
+const { supportBigInt } = jest.requireMock('@rc-component/mini-decimal/lib/supportUtil');
 // jest.mock('../src/utils/supportUtil');
 // const { supportBigInt } = require('../src/utils/supportUtil');
 
@@ -14,6 +14,7 @@ describe('InputNumber.Click', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     supportBigInt.mockRestore();
   });
 
@@ -43,6 +44,34 @@ describe('InputNumber.Click', () => {
   }
 
   describe('basic work', () => {
+    it.each([1, 2])('ignores mouse button %i on both step controls', (button) => {
+      jest.useFakeTimers();
+      const onChange = jest.fn();
+      const onStep = jest.fn();
+      const onMouseDown = jest.fn();
+      const { container } = render(
+        <InputNumber
+          defaultValue={10}
+          onChange={onChange}
+          onStep={onStep}
+          onMouseDown={onMouseDown}
+        />,
+      );
+      for (const action of ['up', 'down']) {
+        const control = container.querySelector(`.rc-input-number-action-${action}`);
+        expect(fireEvent.mouseDown(control, { button })).toBe(true);
+        expect(document.activeElement).not.toBe(container.querySelector('input'));
+        act(() => {
+          // Hold past the 600ms delay before the first repeat.
+          jest.advanceTimersByTime(700);
+        });
+        fireEvent.mouseUp(control, { button });
+      }
+      expect(onMouseDown).toHaveBeenCalledTimes(2);
+      expect(onStep).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
     testInputNumber(
       'up button',
       { defaultValue: 10 },
@@ -60,35 +89,109 @@ describe('InputNumber.Click', () => {
       'down',
       'handler',
     );
+  });
 
-    it('supports keyboard activation on step handlers', () => {
+  describe('step handler keyboard', () => {
+    function renderHandlers(props: InputNumberProps) {
       const onChange = jest.fn();
       const onStep = jest.fn();
+      const onPressEnter = jest.fn();
+      const onParentKeyDown = jest.fn();
       const { getByRole } = render(
-        <InputNumber defaultValue={10} onChange={onChange} onStep={onStep} />,
+        <div onKeyDown={onParentKeyDown}>
+          <InputNumber {...props} onChange={onChange} onStep={onStep} onPressEnter={onPressEnter} />
+        </div>,
       );
-      const increase = getByRole('button', { name: 'Increase Value' });
-      const decrease = getByRole('button', { name: 'Decrease Value' });
+      return {
+        up: getByRole('button', { name: 'Increase Value' }),
+        down: getByRole('button', { name: 'Decrease Value' }),
+        input: getByRole('spinbutton'),
+        onChange,
+        onStep,
+        onPressEnter,
+        onParentKeyDown,
+      };
+    }
 
-      expect(increase).toHaveAttribute('tabindex', '0');
-      expect(decrease).toHaveAttribute('tabindex', '0');
-
-      fireEvent.keyDown(increase, { key: 'Enter' });
-      expect(onChange).toHaveBeenLastCalledWith(11);
-      expect(onStep).toHaveBeenLastCalledWith(11, {
-        offset: 1,
-        type: 'up',
-        emitter: 'handler',
+    it('steps once per press and keeps activation keys on the focused handler', () => {
+      const { up, down, input, onChange, onStep, onPressEnter, onParentKeyDown } = renderHandlers({
+        defaultValue: 10,
       });
 
-      fireEvent.keyDown(decrease, { key: ' ' });
-      expect(onChange).toHaveBeenLastCalledWith(10);
-      expect(onStep).toHaveBeenLastCalledWith(10, {
-        offset: 1,
-        type: 'down',
-        emitter: 'handler',
+      for (const [button, key] of [
+        [up, 'Enter'],
+        [down, ' '],
+      ] as const) {
+        expect(button.tabIndex).toBe(0);
+        act(() => button.focus());
+        expect(fireEvent.keyDown(button, { key })).toBe(false);
+        expect(button).toHaveFocus();
+        expect(fireEvent.keyDown(document.activeElement, { key, repeat: true })).toBe(false);
+        fireEvent.keyUp(button, { key });
+      }
+      expect(onChange.mock.calls).toEqual([[11], [10]]);
+      expect(onStep.mock.calls).toEqual([
+        [11, { offset: 1, type: 'up', emitter: 'handler' }],
+        [10, { offset: 1, type: 'down', emitter: 'handler' }],
+      ]);
+      expect(onPressEnter).not.toHaveBeenCalled();
+      expect(onParentKeyDown).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(down, { key: 'ArrowUp' });
+      fireEvent.keyDown(down, { key: 'ArrowDown' });
+      expect(onStep).toHaveBeenCalledTimes(2);
+      expect(fireEvent.keyDown(down, { key: 'Tab' })).toBe(true);
+      expect(onParentKeyDown).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onPressEnter).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses the current Shift modifier and updates tab stops at the limits', () => {
+      const { up, down, onStep, onPressEnter } = renderHandlers({
+        mode: 'spinner',
+        defaultValue: 0,
+        min: 0,
+        max: 10,
       });
-      expect(onChange).toHaveBeenCalledTimes(2);
+      expect(down.tabIndex).toBe(-1);
+      fireEvent.keyDown(down, { key: 'Enter' });
+      fireEvent.keyDown(up, { key: ' ', shiftKey: true });
+      expect(up.tabIndex).toBe(-1);
+      expect(down.tabIndex).toBe(0);
+      fireEvent.keyDown(up, { key: ' ' });
+      fireEvent.keyDown(down, { key: 'Enter' });
+      expect(up.tabIndex).toBe(0);
+      expect(onPressEnter).not.toHaveBeenCalled();
+      expect(onStep.mock.calls).toEqual([
+        [10, { offset: '10', type: 'up', emitter: 'handler' }],
+        [9, { offset: 1, type: 'down', emitter: 'handler' }],
+      ]);
+    });
+
+    it.each([{ disabled: true }, { readOnly: true }, { keyboard: false }])(
+      'skips tab stops and ignores activation with %p',
+      (props) => {
+        const { up, down, onChange, onStep, onPressEnter } = renderHandlers(props);
+        for (const button of [up, down]) {
+          expect(button.tabIndex).toBe(-1);
+          expect(button).toHaveAttribute('aria-disabled', String(props.keyboard !== false));
+          fireEvent.keyDown(button, { key: 'Enter' });
+          fireEvent.keyDown(button, { key: ' ' });
+        }
+        expect(onPressEnter).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+        expect(onStep).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps mouse stepping and lets arrow keys bubble with keyboard disabled', () => {
+      const { up, onChange, onParentKeyDown } = renderHandlers({ keyboard: false });
+      fireEvent.keyDown(up, { key: 'ArrowUp' });
+      expect(onParentKeyDown).toHaveBeenCalledTimes(1);
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.mouseDown(up);
+      fireEvent.mouseUp(up);
+      expect(onChange).toHaveBeenCalledWith(1);
     });
   });
 
@@ -153,18 +256,6 @@ describe('InputNumber.Click', () => {
     it('max', () => {
       const { container } = render(<InputNumber value={9} min={3} max={9} />);
       expect(container.querySelector('.rc-input-number-action-up-disabled')).toBeTruthy();
-    });
-
-    it('keeps disabled step handlers out of the tab order and inert', () => {
-      const onChange = jest.fn();
-      const { getByRole } = render(<InputNumber value={9} min={3} max={9} onChange={onChange} />);
-      const increase = getByRole('button', { name: 'Increase Value' });
-
-      expect(increase).toHaveAttribute('aria-disabled', 'true');
-      expect(increase).toHaveAttribute('tabindex', '-1');
-      fireEvent.keyDown(increase, { key: 'Enter' });
-      fireEvent.keyDown(increase, { key: ' ' });
-      expect(onChange).not.toHaveBeenCalled();
     });
   });
 
@@ -239,6 +330,60 @@ describe('InputNumber.Click', () => {
     expect(container.querySelector('.rc-input-number-focused')).toBeFalsy();
 
     jest.useRealTimers();
+  });
+
+  it('does not retain a Shift click while disabled after re-enabling', () => {
+    const onStep = jest.fn();
+    const { container, rerender } = render(
+      <InputNumber disabled defaultValue={0} onStep={onStep} />,
+    );
+
+    fireEvent.mouseDown(container.querySelector('.rc-input-number'), { shiftKey: true });
+    fireEvent.keyUp(document.body, { key: 'Shift' });
+    rerender(<InputNumber defaultValue={0} onStep={onStep} />);
+    const up = container.querySelector('.rc-input-number-action-up');
+    fireEvent.mouseDown(up);
+    fireEvent.mouseUp(up);
+    expect(onStep).toHaveBeenCalledWith(1, expect.objectContaining({ offset: 1 }));
+  });
+
+  it('ignores a disabled Shift click before programmatic focus and wheel input', () => {
+    const onStep = jest.fn();
+    const props = { defaultValue: 0, changeOnWheel: true, onStep };
+    const { container, rerender } = render(<InputNumber {...props} disabled />);
+
+    fireEvent.mouseDown(container.querySelector('.rc-input-number'), { shiftKey: true });
+    fireEvent.keyUp(document.body, { key: 'Shift' });
+    rerender(<InputNumber {...props} />);
+
+    const input = container.querySelector('input');
+    act(() => input.focus());
+    fireEvent.wheel(input, { deltaY: -100 });
+    expect(onStep).toHaveBeenCalledWith(1, expect.objectContaining({ emitter: 'wheel' }));
+  });
+
+  it('uses Shift held before focus and follows modifier changes during a hold', () => {
+    jest.useFakeTimers();
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber defaultValue={0} onStep={onStep} />);
+    const input = container.querySelector('input');
+    const button = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.mouseDown(button, { shiftKey: true });
+    expect(onStep).toHaveBeenLastCalledWith(10, expect.objectContaining({ emitter: 'handler' }));
+
+    fireEvent.keyUp(input, { key: 'Control', shiftKey: true });
+    act(() => {
+      jest.advanceTimersByTime(600);
+    });
+    expect(onStep).toHaveBeenLastCalledWith(20, expect.anything());
+
+    fireEvent.keyUp(input, { key: 'Shift', shiftKey: false });
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(onStep).toHaveBeenLastCalledWith(21, expect.anything());
+    fireEvent.mouseUp(button);
   });
 
   it('click down button with pressing shift key', () => {

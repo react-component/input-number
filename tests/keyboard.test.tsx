@@ -1,5 +1,6 @@
 import { KeyCode } from '@rc-component/util';
-import InputNumber from '../src';
+import React from 'react';
+import InputNumber, { type InputNumberRef } from '../src';
 import { fireEvent, render } from './util/wrapper';
 
 describe('InputNumber.Keyboard', () => {
@@ -50,6 +51,54 @@ describe('InputNumber.Keyboard', () => {
   });
 
   // shift + 10, ctrl + 0.1 test case removed
+
+  it('uses the regular step after Shift is released outside the input', () => {
+    const onChange = jest.fn();
+    const onStep = jest.fn();
+    const { container } = render(
+      <>
+        <button type="button">Previous field</button>
+        <InputNumber defaultValue={10} onChange={onChange} onStep={onStep} />
+      </>,
+    );
+    const input = container.querySelector('input');
+    const previous = container.querySelector('button');
+    const up = container.querySelector('.rc-input-number-action-up');
+
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
+    fireEvent.blur(input, { relatedTarget: previous });
+    fireEvent.keyUp(previous, { key: 'Shift' });
+
+    fireEvent.mouseDown(up);
+    fireEvent.mouseUp(up);
+    fireEvent.click(up);
+
+    expect(onChange).toHaveBeenCalledWith(11);
+    expect(onStep).toHaveBeenCalledWith(11, { offset: 1, type: 'up', emitter: 'handler' });
+  });
+
+  it('reports the original Shift offset when onChange blurs the input', () => {
+    const ref = React.createRef<InputNumberRef>();
+    const onStep = jest.fn();
+    const onBlur = jest.fn();
+    const { container } = render(
+      <InputNumber
+        ref={ref}
+        autoFocus
+        defaultValue={10}
+        changeOnBlur={false}
+        onChange={() => ref.current.blur()}
+        onBlur={onBlur}
+        onStep={onStep}
+      />,
+    );
+
+    fireEvent.keyDown(container.querySelector('input'), { key: 'ArrowUp', shiftKey: true });
+
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    expect(onStep).toHaveBeenCalledWith(20, { offset: '10', type: 'up', emitter: 'keyboard' });
+  });
 
   it('disabled keyboard', () => {
     const onChange = jest.fn();

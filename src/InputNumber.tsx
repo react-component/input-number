@@ -7,7 +7,10 @@ import getMiniDecimal, {
   ValueType,
 } from '@rc-component/mini-decimal';
 import {
+  type AllowClearConfig,
   type InputFocusOptions,
+  useAllowClear,
+  isReactRenderable,
   proxyObject,
   triggerFocus,
   useEvent,
@@ -16,7 +19,7 @@ import {
 import { clsx } from 'clsx';
 import * as React from 'react';
 import useCursor from './hooks/useCursor';
-import StepHandler from './StepHandler';
+import StepHandler, { type StepHandlerProps } from './StepHandler';
 import { getDecupleSteps } from './utils/numberUtil';
 
 import useFrame from './hooks/useFrame';
@@ -69,9 +72,10 @@ const getWheelDeltaY = (event: WheelEvent) => {
   }
 };
 
-type SemanticName = 'root' | 'actions' | 'input' | 'action' | 'prefix' | 'suffix';
+type SemanticName = 'root' | 'actions' | 'input' | 'action' | 'prefix' | 'suffix' | 'clear';
 export interface InputNumberProps<T extends ValueType = ValueType>
-  extends Omit<
+  extends
+    Omit<
       React.InputHTMLAttributes<HTMLInputElement>,
       | 'value'
       | 'defaultValue'
@@ -117,6 +121,7 @@ export interface InputNumberProps<T extends ValueType = ValueType>
   controls?: boolean;
   prefix?: React.ReactNode;
   suffix?: React.ReactNode;
+  allowClear?: boolean | AllowClearConfig;
   classNames?: Partial<Record<SemanticName, string>>;
   styles?: Partial<Record<SemanticName, React.CSSProperties>>;
 
@@ -137,6 +142,7 @@ export interface InputNumberProps<T extends ValueType = ValueType>
 
   onInput?: (text: string) => void;
   onChange?: (value: T | null) => void;
+  onClear?: () => void;
   onPressEnter?: React.KeyboardEventHandler<HTMLInputElement>;
 
   onStep?: (
@@ -174,6 +180,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
     prefix,
     suffix,
+    allowClear,
     stringMode,
 
     parser,
@@ -182,6 +189,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     decimalSeparator,
 
     onChange,
+    onClear,
     onInput,
     onPressEnter,
     onStep,
@@ -285,6 +293,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   // >>> Formatter
   const inputValueRef = React.useRef<string | number>('');
+  const inputValueUpdateRef = React.useRef(0);
   const mergedFormatter = React.useCallback(
     (number: string, userTyping: boolean) => {
       if (formatter) {
@@ -445,6 +454,8 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   // >>> Collect input value
   const collectInputValue = (inputStr: string) => {
+    const inputValueUpdateId = (inputValueUpdateRef.current += 1);
+
     recordCursor();
 
     // Update inputValue in case input can not parse as number
@@ -467,6 +478,10 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // optimize for chinese input experience
     // https://github.com/ant-design/ant-design/issues/8196
     onNextPromise(() => {
+      if (inputValueUpdateId !== inputValueUpdateRef.current) {
+        return;
+      }
+
       let nextInputStr = inputStr;
       if (!parser) {
         nextInputStr = inputStr.replace(/。/g, '.');
@@ -495,9 +510,9 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   };
 
   // ============================= Step =============================
-  const onInternalStep = useEvent((up: boolean, emitter: 'handler' | 'keyboard' | 'wheel') => {
-    // Ignore step since out of range
-    if ((up && upDisabled) || (!up && downDisabled)) {
+  const onInternalStep = useEvent<StepHandlerProps['onStep']>((up, emitter, keyEvent) => {
+    // Ignore step since out of range, or the value can not be changed by user
+    if (readOnly || disabled || (up && upDisabled) || (!up && downDisabled)) {
       return;
     }
 
@@ -505,7 +520,9 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // We should sync with input value.
     userTypingRef.current = false;
 
-    let stepDecimal = getMiniDecimal(shiftKeyRef.current ? getDecupleSteps(step) : step);
+    const shiftKey = keyEvent?.shiftKey ?? shiftKeyRef.current;
+    const offset = shiftKey ? getDecupleSteps(step) : step;
+    let stepDecimal = getMiniDecimal(offset);
     if (!up) {
       stepDecimal = stepDecimal.negate();
     }
@@ -515,12 +532,15 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     const updatedValue = triggerValueUpdate(target, false);
 
     onStep?.(getDecimalValue(stringMode, updatedValue), {
-      offset: shiftKeyRef.current ? getDecupleSteps(step) : step,
+      offset,
       type: up ? 'up' : 'down',
       emitter,
     });
 
-    inputRef.current?.focus();
+    // Keep repeated keydowns on the step button instead of forwarding them to the input.
+    if (!keyEvent) {
+      inputRef.current?.focus();
+    }
   });
 
   // ============================ Flush =============================
@@ -580,9 +600,9 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     }
   };
 
-  const onKeyUp = () => {
+  const onKeyUp: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
     userTypingRef.current = false;
-    shiftKeyRef.current = false;
+    shiftKeyRef.current = event.shiftKey;
   };
 
   const onInternalWheel = useEvent((event: WheelEvent) => {
@@ -612,7 +632,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   });
 
   React.useEffect(() => {
-    if (changeOnWheel && focus) {
+    if (changeOnWheel && focus && !readOnly) {
       const onWheel = (event: WheelEvent) => {
         onInternalWheel(event);
         event.preventDefault();
@@ -630,10 +650,15 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
         };
       }
     }
-  }, [changeOnWheel, focus, onInternalWheel]);
+  }, [changeOnWheel, focus, readOnly, onInternalWheel]);
 
   // >>> Focus & Blur
-  const onBlur = () => {
+  const onBlur: React.FocusEventHandler<HTMLDivElement> = (event) => {
+    // Moving focus between internal controls does not blur InputNumber.
+    if (event.relatedTarget instanceof Node && rootRef.current?.contains(event.relatedTarget)) {
+      return;
+    }
+
     if (changeOnBlur) {
       flushInputValue(false);
     }
@@ -641,13 +666,15 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     setFocus(false);
 
     userTypingRef.current = false;
+    // Shift+Tab can move focus away before this input receives the keyup.
+    shiftKeyRef.current = false;
     wheelDeltaRef.current = 0;
     wheelTimestampRef.current = 0;
   };
 
   // >>> Mouse events
   const onInternalMouseDown: React.MouseEventHandler<HTMLDivElement> = (event) => {
-    if (inputRef.current && event.target !== inputRef.current) {
+    if (event.button === 0 && inputRef.current && event.target !== inputRef.current) {
       inputRef.current.focus();
       event.preventDefault();
     }
@@ -687,23 +714,82 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   // ============================ Render ============================
   // >>>>>> Handler
+  const controlsDisabled = disabled || readOnly;
   const sharedHandlerProps = {
     prefixCls,
+    keyboard,
     onStep: onInternalStep,
     className: classNames?.action,
     style: styles?.action,
   };
 
   const upNode = (
-    <StepHandler {...sharedHandlerProps} action="up" disabled={upDisabled}>
+    <StepHandler {...sharedHandlerProps} action="up" disabled={controlsDisabled || upDisabled}>
       {upHandler}
     </StepHandler>
   );
 
   const downNode = (
-    <StepHandler {...sharedHandlerProps} action="down" disabled={downDisabled}>
+    <StepHandler {...sharedHandlerProps} action="down" disabled={controlsDisabled || downDisabled}>
       {downHandler}
     </StepHandler>
+  );
+
+  // >>> Clear
+  const clearConfig = useAllowClear(allowClear);
+  const showClear =
+    !disabled && !readOnly && clearConfig.disabled !== true && String(inputValue).length > 0;
+  const hasSuffix = isReactRenderable(suffix);
+  const clearIconCls = `${prefixCls}-clear-icon`;
+
+  const onClearKeyDown: React.KeyboardEventHandler<HTMLButtonElement> = (event) => {
+    const isStepKey = ['Up', 'ArrowUp', 'Down', 'ArrowDown'].includes(event.key);
+    if (event.key === 'Enter' || (keyboard !== false && isStepKey)) {
+      event.stopPropagation();
+    }
+  };
+
+  const onClearClick = () => {
+    userTypingRef.current = false;
+    inputValueRef.current = '';
+    inputValueUpdateRef.current += 1;
+
+    const emptyValue = getMiniDecimal(null);
+
+    // `triggerValueUpdate` only refreshes the display when the decimal value changes.
+    // Clear raw input such as `-`, or restore the source value in controlled mode.
+    if (value !== undefined) {
+      setInputValue(decimalValue, false);
+    } else if (decimalValue.isEmpty()) {
+      setInputValue(emptyValue, false);
+    }
+
+    inputRef.current?.focus();
+    triggerValueUpdate(emptyValue, false);
+    onClear?.();
+  };
+
+  const clearNode = !clearConfig.disabled && (
+    <button
+      type="button"
+      aria-label={clearConfig.label ?? 'Clear'}
+      tabIndex={clearConfig.tabIndex}
+      disabled={!showClear}
+      className={clsx(
+        clearIconCls,
+        {
+          [`${clearIconCls}-hidden`]: !showClear,
+          [`${clearIconCls}-has-suffix`]: hasSuffix,
+        },
+        classNames?.clear,
+      )}
+      style={styles?.clear}
+      onMouseDown={(event) => event.preventDefault()}
+      onKeyDown={onClearKeyDown}
+      onClick={onClearClick}
+    >
+      {clearConfig.clearIcon ?? '✖'}
+    </button>
   );
 
   // >>>>>> Render
@@ -718,6 +804,12 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
         [`${prefixCls}-out-of-range`]: !decimalValue.isInvalidate() && !isInRange(decimalValue),
       })}
       style={{ ...styles?.root, ...style }}
+      onMouseDownCapture={(event) => {
+        // The first step runs before the control focuses the input.
+        if (!disabled && event.button === 0) {
+          shiftKeyRef.current = event.shiftKey;
+        }
+      }}
       onMouseDown={onInternalMouseDown}
       onMouseUp={onMouseUp}
       onMouseLeave={onMouseLeave}
@@ -737,7 +829,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     >
       {mode === 'spinner' && controls && downNode}
 
-      {prefix !== undefined && (
+      {isReactRenderable(prefix) && (
         <div className={clsx(`${prefixCls}-prefix`, classNames?.prefix)} style={styles?.prefix}>
           {prefix}
         </div>
@@ -760,8 +852,9 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
         {...restProps}
       />
 
-      {suffix !== undefined && (
+      {(!clearConfig.disabled || hasSuffix) && (
         <div className={clsx(`${prefixCls}-suffix`, classNames?.suffix)} style={styles?.suffix}>
+          {clearNode}
           {suffix}
         </div>
       )}
