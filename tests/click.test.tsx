@@ -4,7 +4,7 @@ import InputNumber, { InputNumberProps } from '../src';
 import { KeyCode } from '@rc-component/util';
 
 jest.mock('@rc-component/mini-decimal/lib/supportUtil');
-const { supportBigInt } = require('@rc-component/mini-decimal/lib/supportUtil');
+const { supportBigInt } = jest.requireMock('@rc-component/mini-decimal/lib/supportUtil');
 // jest.mock('../src/utils/supportUtil');
 // const { supportBigInt } = require('../src/utils/supportUtil');
 
@@ -89,6 +89,110 @@ describe('InputNumber.Click', () => {
       'down',
       'handler',
     );
+  });
+
+  describe('step handler keyboard', () => {
+    function renderHandlers(props: InputNumberProps) {
+      const onChange = jest.fn();
+      const onStep = jest.fn();
+      const onPressEnter = jest.fn();
+      const onParentKeyDown = jest.fn();
+      const { getByRole } = render(
+        <div onKeyDown={onParentKeyDown}>
+          <InputNumber {...props} onChange={onChange} onStep={onStep} onPressEnter={onPressEnter} />
+        </div>,
+      );
+      return {
+        up: getByRole('button', { name: 'Increase Value' }),
+        down: getByRole('button', { name: 'Decrease Value' }),
+        input: getByRole('spinbutton'),
+        onChange,
+        onStep,
+        onPressEnter,
+        onParentKeyDown,
+      };
+    }
+
+    it('steps once per press and keeps activation keys on the focused handler', () => {
+      const { up, down, input, onChange, onStep, onPressEnter, onParentKeyDown } = renderHandlers({
+        defaultValue: 10,
+      });
+
+      for (const [button, key] of [
+        [up, 'Enter'],
+        [down, ' '],
+      ] as const) {
+        expect(button.tabIndex).toBe(0);
+        act(() => button.focus());
+        expect(fireEvent.keyDown(button, { key })).toBe(false);
+        expect(button).toHaveFocus();
+        expect(fireEvent.keyDown(document.activeElement, { key, repeat: true })).toBe(false);
+        fireEvent.keyUp(button, { key });
+      }
+      expect(onChange.mock.calls).toEqual([[11], [10]]);
+      expect(onStep.mock.calls).toEqual([
+        [11, { offset: 1, type: 'up', emitter: 'handler' }],
+        [10, { offset: 1, type: 'down', emitter: 'handler' }],
+      ]);
+      expect(onPressEnter).not.toHaveBeenCalled();
+      expect(onParentKeyDown).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(down, { key: 'ArrowUp' });
+      fireEvent.keyDown(down, { key: 'ArrowDown' });
+      expect(onStep).toHaveBeenCalledTimes(2);
+      expect(fireEvent.keyDown(down, { key: 'Tab' })).toBe(true);
+      expect(onParentKeyDown).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onPressEnter).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses the current Shift modifier and updates tab stops at the limits', () => {
+      const { up, down, onStep, onPressEnter } = renderHandlers({
+        mode: 'spinner',
+        defaultValue: 0,
+        min: 0,
+        max: 10,
+      });
+      expect(down.tabIndex).toBe(-1);
+      fireEvent.keyDown(down, { key: 'Enter' });
+      fireEvent.keyDown(up, { key: ' ', shiftKey: true });
+      expect(up.tabIndex).toBe(-1);
+      expect(down.tabIndex).toBe(0);
+      fireEvent.keyDown(up, { key: ' ' });
+      fireEvent.keyDown(down, { key: 'Enter' });
+      expect(up.tabIndex).toBe(0);
+      expect(onPressEnter).not.toHaveBeenCalled();
+      expect(onStep.mock.calls).toEqual([
+        [10, { offset: '10', type: 'up', emitter: 'handler' }],
+        [9, { offset: 1, type: 'down', emitter: 'handler' }],
+      ]);
+    });
+
+    it.each([{ disabled: true }, { readOnly: true }, { keyboard: false }])(
+      'skips tab stops and ignores activation with %p',
+      (props) => {
+        const { up, down, onChange, onStep, onPressEnter } = renderHandlers(props);
+        for (const button of [up, down]) {
+          expect(button.tabIndex).toBe(-1);
+          expect(button).toHaveAttribute('aria-disabled', String(props.keyboard !== false));
+          fireEvent.keyDown(button, { key: 'Enter' });
+          fireEvent.keyDown(button, { key: ' ' });
+        }
+        expect(onPressEnter).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+        expect(onStep).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps mouse stepping and lets arrow keys bubble with keyboard disabled', () => {
+      const { up, onChange, onParentKeyDown } = renderHandlers({ keyboard: false });
+      fireEvent.keyDown(up, { key: 'ArrowUp' });
+      expect(onParentKeyDown).toHaveBeenCalledTimes(1);
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.mouseDown(up);
+      fireEvent.mouseUp(up);
+      expect(onChange).toHaveBeenCalledWith(1);
+    });
   });
 
   describe('empty input', () => {

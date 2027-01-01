@@ -18,9 +18,14 @@ export interface StepHandlerProps {
   action: 'up' | 'down';
   children?: React.ReactNode;
   disabled?: boolean;
+  keyboard?: boolean;
   className?: string;
   style?: React.CSSProperties;
-  onStep: (up: boolean, emitter: 'handler' | 'keyboard' | 'wheel') => void;
+  onStep: (
+    up: boolean,
+    emitter: 'handler' | 'keyboard' | 'wheel',
+    keyEvent?: React.KeyboardEvent<HTMLSpanElement>,
+  ) => void;
 }
 
 export default function StepHandler({
@@ -28,6 +33,7 @@ export default function StepHandler({
   action,
   children,
   disabled,
+  keyboard = true,
   className,
   style,
   onStep,
@@ -113,10 +119,26 @@ export default function StepHandler({
     }
   };
 
+  const keyboardEnabled = keyboard && !disabled;
+  const onStepKeyDown: React.KeyboardEventHandler<HTMLSpanElement> = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (keyboardEnabled && !event.repeat) {
+        onStep(isUpAction, 'handler', event);
+      }
+    } else if (keyboard && ['Up', 'ArrowUp', 'Down', 'ArrowDown'].includes(event.key)) {
+      // Keep the input's arrow shortcuts off the step buttons.
+      event.stopPropagation();
+    }
+  };
+
   return (
     <span
       unselectable="on"
       role="button"
+      tabIndex={keyboardEnabled ? 0 : -1}
+      onKeyDown={onStepKeyDown}
       onMouseUp={onStepMouseUp}
       onMouseLeave={onStopStep}
       onContextMenu={(event) => {

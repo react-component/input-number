@@ -19,7 +19,7 @@ import {
 import { clsx } from 'clsx';
 import * as React from 'react';
 import useCursor from './hooks/useCursor';
-import StepHandler from './StepHandler';
+import StepHandler, { type StepHandlerProps } from './StepHandler';
 import { getDecupleSteps } from './utils/numberUtil';
 
 import useFrame from './hooks/useFrame';
@@ -510,7 +510,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   };
 
   // ============================= Step =============================
-  const onInternalStep = useEvent((up: boolean, emitter: 'handler' | 'keyboard' | 'wheel') => {
+  const onInternalStep = useEvent<StepHandlerProps['onStep']>((up, emitter, keyEvent) => {
     // Ignore step since out of range, or the value can not be changed by user
     if (readOnly || disabled || (up && upDisabled) || (!up && downDisabled)) {
       return;
@@ -520,7 +520,8 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // We should sync with input value.
     userTypingRef.current = false;
 
-    const offset = shiftKeyRef.current ? getDecupleSteps(step) : step;
+    const shiftKey = keyEvent?.shiftKey ?? shiftKeyRef.current;
+    const offset = shiftKey ? getDecupleSteps(step) : step;
     let stepDecimal = getMiniDecimal(offset);
     if (!up) {
       stepDecimal = stepDecimal.negate();
@@ -536,7 +537,10 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
       emitter,
     });
 
-    inputRef.current?.focus();
+    // Keep repeated keydowns on the step button instead of forwarding them to the input.
+    if (!keyEvent) {
+      inputRef.current?.focus();
+    }
   });
 
   // ============================ Flush =============================
@@ -710,21 +714,23 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   // ============================ Render ============================
   // >>>>>> Handler
+  const controlsDisabled = disabled || readOnly;
   const sharedHandlerProps = {
     prefixCls,
+    keyboard,
     onStep: onInternalStep,
     className: classNames?.action,
     style: styles?.action,
   };
 
   const upNode = (
-    <StepHandler {...sharedHandlerProps} action="up" disabled={upDisabled}>
+    <StepHandler {...sharedHandlerProps} action="up" disabled={controlsDisabled || upDisabled}>
       {upHandler}
     </StepHandler>
   );
 
   const downNode = (
-    <StepHandler {...sharedHandlerProps} action="down" disabled={downDisabled}>
+    <StepHandler {...sharedHandlerProps} action="down" disabled={controlsDisabled || downDisabled}>
       {downHandler}
     </StepHandler>
   );
