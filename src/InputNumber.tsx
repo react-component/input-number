@@ -573,9 +573,14 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
   const onKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
     const { key, shiftKey } = event;
-    userTypingRef.current = true;
-
     shiftKeyRef.current = shiftKey;
+
+    // Prefix and suffix controls handle their own arrow and Enter keys.
+    if (event.target !== event.currentTarget && event.target !== inputRef.current) {
+      return;
+    }
+
+    userTypingRef.current = true;
 
     if (key === 'Enter') {
       if (!compositionRef.current) {
