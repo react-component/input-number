@@ -11,6 +11,36 @@ describe('InputNumber.Wheel', () => {
     expect(onChange).toHaveBeenCalledWith(1);
   });
 
+  it('leaves Ctrl+wheel available for browser zoom', () => {
+    const onChange = jest.fn();
+    const onStep = jest.fn();
+    const { container } = render(<InputNumber onChange={onChange} onStep={onStep} changeOnWheel />);
+    const input = container.querySelector('input');
+
+    fireEvent.focus(container.firstChild);
+    const zoom = new WheelEvent('wheel', { ctrlKey: true, deltaY: -100, cancelable: true });
+    fireEvent(input, zoom);
+    expect(zoom.defaultPrevented).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onStep).not.toHaveBeenCalled();
+
+    const wheel = new WheelEvent('wheel', { deltaY: -100, cancelable: true });
+    fireEvent(input, wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(onChange).toHaveBeenCalledWith(1);
+  });
+
+  it('does not count zoom deltas towards a wheel step', () => {
+    const onChange = jest.fn();
+    const { container } = render(<InputNumber onChange={onChange} changeOnWheel />);
+    const input = container.querySelector('input');
+
+    fireEvent.focus(container.firstChild);
+    fireEvent.wheel(input, { ctrlKey: true, deltaY: -60 });
+    fireEvent.wheel(input, { deltaY: -40 });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('wheel up with pressing shift key', () => {
     const onChange = jest.fn();
     const { container } = render(
