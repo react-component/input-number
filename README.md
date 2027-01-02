@@ -89,6 +89,7 @@ Then open `http://localhost:8000`.
 | prefixCls | `string` | `rc-input-number` | Class name prefix. |
 | readOnly | `boolean` | `false` | Mark the input as read only. |
 | step | `number \| string` | `1` | Step size. |
+| getStep | `(value: number \| string \| null, info: { type: 'up' \| 'down'; emitter: 'handler' \| 'keyboard' \| 'wheel' }) => number \| string \| undefined` | - | Resolve the step for each action. Return `undefined` to use `step`. |
 | stringMode | `boolean` | `false` | Keep values as strings for high precision decimals. |
 | style | `React.CSSProperties` | - | Inline styles for the root element. |
 | styles | `Partial<Record<SemanticName, React.CSSProperties>>` | - | Semantic styles for input-number slots. |
@@ -119,6 +120,22 @@ ref.current?.blur();
 | focus         | `(options?: InputFocusOptions) => void` | Focus the input.     |
 | blur          | `() => void`                            | Blur the input.      |
 | nativeElement | `HTMLElement`                           | Root native element. |
+
+## Value-dependent steps
+
+Use `getStep` to change the increment at a boundary. At 100, moving up should reach 105 and moving down should return to 99.
+
+```tsx
+<InputNumber<number>
+  defaultValue={99}
+  getStep={(value, { type }) => {
+    if (typeof value !== 'number') return 1;
+    return value > 100 || (value === 100 && type === 'up') ? 5 : 1;
+  }}
+/>
+```
+
+The callback receives the current value on each step, including repeats while holding a button. Empty inputs pass `null` and `stringMode` passes decimal strings even with a numeric default value. Shift scales the resolved increment before range checks. The `step` prop still controls the native input attribute and automatic display precision.
 
 ## Keyboard And Wheel
 

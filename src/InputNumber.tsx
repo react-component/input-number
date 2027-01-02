@@ -72,6 +72,11 @@ const getWheelDeltaY = (event: WheelEvent) => {
   }
 };
 
+type StepInfo = {
+  type: 'up' | 'down';
+  emitter: 'handler' | 'keyboard' | 'wheel';
+};
+
 type SemanticName = 'root' | 'actions' | 'input' | 'action' | 'prefix' | 'suffix' | 'clear';
 export interface InputNumberProps<T extends ValueType = ValueType>
   extends
@@ -117,6 +122,8 @@ export interface InputNumberProps<T extends ValueType = ValueType>
   min?: T;
   max?: T;
   step?: ValueType;
+  /** Resolve the base step for this action. Return undefined to use step. */
+  getStep?: (value: ValueType | null, info: StepInfo) => ValueType | undefined;
   tabIndex?: number;
   controls?: boolean;
   prefix?: React.ReactNode;
@@ -145,10 +152,7 @@ export interface InputNumberProps<T extends ValueType = ValueType>
   onClear?: () => void;
   onPressEnter?: React.KeyboardEventHandler<HTMLInputElement>;
 
-  onStep?: (
-    value: T,
-    info: { offset: ValueType; type: 'up' | 'down'; emitter: 'handler' | 'keyboard' | 'wheel' },
-  ) => void;
+  onStep?: (value: T, info: StepInfo & { offset: ValueType }) => void;
 
   /**
    * Trigger change onBlur event.
@@ -168,6 +172,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     min,
     max,
     step = 1,
+    getStep,
     defaultValue,
     value,
     disabled,
@@ -510,7 +515,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   };
 
   // ============================= Step =============================
-  const onInternalStep = useEvent((up: boolean, emitter: 'handler' | 'keyboard' | 'wheel') => {
+  const onInternalStep = useEvent((up: boolean, emitter: StepInfo['emitter']) => {
     // Ignore step since out of range, or the value can not be changed by user
     if (readOnly || disabled || (up && upDisabled) || (!up && downDisabled)) {
       return;
@@ -520,7 +525,17 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
     // We should sync with input value.
     userTypingRef.current = false;
 
-    const offset = shiftKeyRef.current ? getDecupleSteps(step) : step;
+    const type = up ? 'up' : 'down';
+    const resolvedStep = getStep?.(
+      decimalValue.isInvalidate() ? null : getDecimalValue(stringMode, decimalValue),
+      { type, emitter },
+    );
+    let offset = resolvedStep ?? step;
+    if (shiftKeyRef.current) {
+      // A resolver may return a formatted decimal or scientific notation.
+      const baseStep = resolvedStep == null ? step : getMiniDecimal(resolvedStep).toString();
+      offset = getDecupleSteps(baseStep);
+    }
     let stepDecimal = getMiniDecimal(offset);
     if (!up) {
       stepDecimal = stepDecimal.negate();
@@ -532,7 +547,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
 
     onStep?.(getDecimalValue(stringMode, updatedValue), {
       offset,
-      type: up ? 'up' : 'down',
+      type,
       emitter,
     });
 
