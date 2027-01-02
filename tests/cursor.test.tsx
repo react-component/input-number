@@ -123,4 +123,25 @@ describe('InputNumber.Cursor', () => {
       expect(cursorInput(input)).toEqual(1);
     });
   });
+
+  it('does not restore the cursor when a formatted input update arrives after keyup', () => {
+    const { container } = render(
+      <InputNumber
+        formatter={(value) => `$ ${value}`}
+        parser={(value) => value.replace('$ ', '')}
+      />,
+    );
+    const input = container.querySelector('input');
+    const setSelectionRange = jest.spyOn(input, 'setSelectionRange');
+
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: '1' });
+    fireEvent.keyUp(input, { key: '1' });
+    setSelectionRange.mockClear();
+
+    fireEvent.change(input, { target: { value: '1' } });
+
+    expect(input.value).toEqual('$ 1');
+    expect(setSelectionRange).not.toHaveBeenCalled();
+  });
 });
