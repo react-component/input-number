@@ -211,6 +211,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   const [focus, setFocus] = React.useState(false);
 
   const userTypingRef = React.useRef(false);
+  const skipCursorRestoreRef = React.useRef(false);
   const compositionRef = React.useRef(false);
   const shiftKeyRef = React.useRef(false);
   const wheelDeltaRef = React.useRef(0);
@@ -574,6 +575,7 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   const onKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
     const { key, shiftKey } = event;
     userTypingRef.current = true;
+    skipCursorRestoreRef.current = false;
 
     shiftKeyRef.current = shiftKey;
 
@@ -597,6 +599,9 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   };
 
   const onKeyUp: React.KeyboardEventHandler<HTMLDivElement> = (event) => {
+    if (userTypingRef.current) {
+      skipCursorRestoreRef.current = true;
+    }
     userTypingRef.current = false;
     shiftKeyRef.current = event.shiftKey;
   };
@@ -704,7 +709,11 @@ const InputNumber = React.forwardRef<InputNumberRef, InputNumberProps>((props, r
   // ============================ Cursor ============================
   useLayoutUpdateEffect(() => {
     if (formatter) {
-      restoreCursor();
+      if (skipCursorRestoreRef.current) {
+        skipCursorRestoreRef.current = false;
+      } else {
+        restoreCursor();
+      }
     }
   }, [inputValue]);
 
